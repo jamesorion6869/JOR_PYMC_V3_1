@@ -40,6 +40,7 @@ WEIGHT_P = 0.30
 # ---------------------------------------------------------------
 
 import csv
+import math
 import matplotlib.pyplot as plt
 import pandas as pd
 import sys
@@ -104,6 +105,11 @@ def get_float_input(prompt, min_val=0.0, max_val=1.0):
         except ValueError:
             print(Fore.RED + "Invalid input. Please enter a numeric value (e.g., 0.75).")
 
+def ceil2(x):
+    """Ceiling to the nearest 0.01 (matches the paper's manual rule).
+    The inner round() guards against float noise (e.g., 0.9*100 = 90.00000000000001)."""
+    return math.ceil(round(x * 100, 6)) / 100
+
 # -------------------------------
 # Rubrics
 # -------------------------------
@@ -128,7 +134,7 @@ C_hard_caps = {
 }
 
 E_base_scores = {
-    "Weak": "0.30-0.45: Fog, heavy cloud, night with no illumination, brief duration (<10s)",
+    "Weak": "0.30-0.45: Fog, heavy cloud, night with no illumination, obstructions, brief duration (<10s)",
     "Moderate": "0.50-0.60: Light cloud, partially obstructed view, nighttime with some illumination, moderate duration (10-30s)",
     "Strong": (
         "0.65-0.85: Unobstructed atmospheric visibility (clear sky conditions) independent of day or night; "
@@ -139,7 +145,7 @@ E_base_scores = {
 }
 
 E_modifiers = {
-    "Multiple vantage points": 0.03,
+    "Multiple vantage points documented": 0.03,
     "Weather officially documented": 0.02,
     "Object >1 km away": -0.03,
     "Observation <5 seconds": -0.05
@@ -147,7 +153,7 @@ E_modifiers = {
 
 E_hard_caps = {
     "Heavy fog": 0.40,
-    "Nighttime OR Single perspective": 0.70,
+    "Nighttime OR single perspective": 0.70,
     "Daytime clear": 0.60 
 }
 
@@ -216,7 +222,7 @@ def score_factor(base_scores, modifiers, hard_caps, name):
                 score = max(score, cap_val)   # enforce minimum for daytime clear
             else:
                 score = min(score, cap_val)   # enforce maximum for other caps
-    return round(score, 2)
+    return ceil2(score)
 
 def choose_flight_category(prompt, options, descriptors):
     print(Fore.CYAN + f"\n{prompt}\n")
@@ -347,10 +353,10 @@ WEIGHT_P = 0.30
 
         flight_category = choose_flight_category("Select Flight Behavior Classification:", Flight_modifiers, Flight_descriptors)
         flight_mod_val = Flight_modifiers[flight_category]
-        P_final = round(min(P_raw + flight_mod_val, 0.95), 2)
+        P_final = ceil2(min(P_raw + flight_mod_val, 0.95))
 
-        SOP_val = round(WEIGHT_C*C + WEIGHT_E*E + WEIGHT_P*P_raw, 2)
-        NHP_val = round(WEIGHT_C*C + WEIGHT_E*E + WEIGHT_P*P_final, 2)
+        SOP_val = ceil2(WEIGHT_C*C + WEIGHT_E*E + WEIGHT_P*P_raw)
+        NHP_val = ceil2(WEIGHT_C*C + WEIGHT_E*E + WEIGHT_P*P_final)
         SOP, NHP, posterior, pnh, ph = calculate_posterior(SOP_val, NHP_val)
 
         log_to_csv(case, C, E, P_raw, flight_mod_val, P_final, SOP, NHP, posterior)
